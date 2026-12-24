@@ -47,8 +47,17 @@ public class MainActivity extends Activity {
 
         LinearLayout row = null;
         int column = 0;
+        String group = "";
         for (Tool t : Tool.values()) {
             if (t == Tool.INFO) continue;
+            if (!t.group.equals(group)) {
+                pad(row, column);
+                group = t.group;
+                TextView head = Ui.text(this, group, 16, Ui.ACCENT);
+                head.setTypeface(Typeface.DEFAULT_BOLD);
+                page.addView(head, Ui.params(this, -1, -2, 22));
+                column = 0;
+            }
             if (column % 2 == 0) {
                 row = new LinearLayout(this);
                 page.addView(row, Ui.params(this, -1, -2, 12));
@@ -58,15 +67,19 @@ public class MainActivity extends Activity {
             row.addView(tile(t), p);
             column++;
         }
-        if (column % 2 == 1) {
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, 1, 1);
-            p.setMarginStart(Ui.dp(this, 12));
-            row.addView(new View(this), p);
-        }
+        pad(row, column);
 
         ScrollView scroll = new ScrollView(this);
         scroll.addView(page);
         setContentView(scroll);
+    }
+
+    /** Keeps a lone tile at half width. */
+    private void pad(LinearLayout row, int column) {
+        if (row == null || column % 2 == 0) return;
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, 1, 1);
+        p.setMarginStart(Ui.dp(this, 12));
+        row.addView(new View(this), p);
     }
 
     @Override
@@ -75,6 +88,7 @@ public class MainActivity extends Activity {
         NetInfo n = NetInfo.read(this);
         type.setText(n.type);
         address.setText(n.localIp == null ? "—" : n.localIp);
+        Extras.record(this);
     }
 
     private View tile(Tool t) {
@@ -84,7 +98,7 @@ public class MainActivity extends Activity {
         tile.setPadding(pad, pad, pad, pad);
         tile.setGravity(Gravity.START);
         ImageView icon = new ImageView(this);
-        icon.setImageResource(t.icon);
+        icon.setImageResource(t.icon());
         icon.setImageTintList(ColorStateList.valueOf(t.color));
         icon.setBackground(Ui.box(this, (t.color & 0x00FFFFFF) | 0x26000000, 14));
         int inner = Ui.dp(this, 10);

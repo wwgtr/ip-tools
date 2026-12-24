@@ -13,8 +13,11 @@ final class PingGraph extends View {
     private final List<Float> samples = new ArrayList<>();
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    PingGraph(Context c) {
+    private final String unit;
+
+    PingGraph(Context c, String unit) {
         super(c);
+        this.unit = unit;
     }
 
     void add(float ms) {
@@ -43,6 +46,6 @@ final class PingGraph extends View {
         }
         paint.setColor(Ui.MUTED);
         paint.setTextSize(text);
-        canvas.drawText((int) max + " ms", inset, text + inset / 2, paint);
+        canvas.drawText((int) max + " " + unit, inset, text + inset / 2, paint);
     }
 }

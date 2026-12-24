@@ -9,8 +9,6 @@ import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.net.Uri;
-import android.net.wifi.ScanResult;
-import android.net.wifi.WifiManager;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -19,21 +17,23 @@ import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import com.wwgtr.iptools.core.AdminScan;
 import com.wwgtr.iptools.core.IpMath;
+import com.wwgtr.iptools.core.Net;
 import com.wwgtr.iptools.core.Out;
 import com.wwgtr.iptools.core.Tools;
 
-import java.util.ArrayList;
 import java.util.List;
 
 public class ToolActivity extends Activity {
     private Tool tool;
     private EditText input, extra;
     private ResultsView output;
+    private boolean asked;
     private ProgressBar progress;
     private Button start;
     private PingGraph graph;
@@ -52,7 +52,7 @@ public class ToolActivity extends Activity {
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
         ImageView icon = new ImageView(this);
-        icon.setImageResource(tool.icon);
+        icon.setImageResource(tool.icon());
         icon.setImageTintList(ColorStateList.valueOf(tool.color));
         icon.setBackground(Ui.box(this, (tool.color & 0x00FFFFFF) | 0x26000000, 14));
         int inner = Ui.dp(this, 10);
@@ -83,6 +83,12 @@ public class ToolActivity extends Activity {
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, Ui.dp(this, 50), 1);
         cp.setMarginStart(Ui.dp(this, 10));
         buttons.addView(copy, cp);
+        Button share = button("مشاركة", Ui.CARD, Ui.TEXT);
+        share.setOnClickListener(v -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND)
+                .setType("text/plain").putExtra(Intent.EXTRA_TEXT, output.text()), tool.title)));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, Ui.dp(this, 50), 1);
+        sp.setMarginStart(Ui.dp(this, 10));
+        buttons.addView(share, sp);
         root.addView(buttons, Ui.params(this, -1, -2, 14));
 
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
@@ -91,8 +97,23 @@ public class ToolActivity extends Activity {
         progress.setVisibility(View.INVISIBLE);
         root.addView(progress, Ui.params(this, -1, Ui.dp(this, 8), 6));
 
-        if (tool == Tool.PING) {
-            graph = new PingGraph(this);
+        List<Actions.Action> actions = Actions.of(this, tool);
+        if (!actions.isEmpty()) {
+            LinearLayout box = Ui.column(this);
+            for (Actions.Action action : actions) {
+                Button b = button(action.label, Ui.CARD, Ui.ACCENT);
+                b.setTextSize(14);
+                b.setOnClickListener(v -> action.run.run());
+                box.addView(b, Ui.params(this, -1, Ui.dp(this, 46), 6));
+            }
+            ScrollView holder = new ScrollView(this);
+            holder.addView(box);
+            // many buttons scroll inside their own area so results stay visible
+            root.addView(holder, Ui.params(this, -1, actions.size() > 4 ? Ui.dp(this, 260) : -2, 4));
+        }
+
+        if (tool == Tool.PING || tool == Tool.SPEED || tool == Tool.SIGNAL) {
+            graph = new PingGraph(this, tool == Tool.PING ? "ms" : tool == Tool.SPEED ? "Mbps" : "%");
             graph.setBackground(Ui.box(this, Ui.CARD, 16));
             root.addView(graph, Ui.params(this, -1, Ui.dp(this, 130), 6));
         }
@@ -101,7 +122,8 @@ public class ToolActivity extends Activity {
         setContentView(root);
 
         if (tool == Tool.ROUTER) openRouter();
-        else if (tool == Tool.INFO) begin();
+        else if (tool == Tool.INFO || tool == Tool.HISTORY || tool == Tool.SHIZUKU
+                || (tool == Tool.MONITOR && !MonitorJob.sites(this).isEmpty())) begin();
     }
 
     private Button button(String label, int background, int color) {
@@ -145,9 +167,37 @@ public class ToolActivity extends Activity {
         });
     }
 
-    private void begin() {
-        if (tool == Tool.WIFI
-                && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+    String value() {
+        return input == null ? "" : input.getText().toString().trim();
+    }
+
+    String extraValue() {
+        return extra == null ? "" : extra.getText().toString();
+    }
+
+    void show(String text) {
+        output.add(text);
+    }
+
+    /** Runs one Shizuku command and shows its answer. */
+    void shell(String... command) {
+        new Thread(() -> {
+            String result;
+            try {
+                String r = Shell.run(this, command).trim();
+                result = r.isEmpty() ? "✅ تم" : r;
+            } catch (Exception e) {
+                result = "خطأ: " + e.getMessage();
+            }
+            String text = result;
+            runOnUiThread(() -> output.add(text));
+        }).start();
+    }
+
+    void begin() {
+        if ((tool == Tool.WIFI || tool == Tool.MOBILE || tool == Tool.SIGNAL || tool == Tool.CHECKUP)
+                && !Diag.location(this) && !asked) {
+            asked = true;
             requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
                     Manifest.permission.ACCESS_COARSE_LOCATION}, 1);
             return;
@@ -164,13 +214,15 @@ public class ToolActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
-        for (int r : results) {
+        if (code == 1) for (int r : results) {
             if (r == PackageManager.PERMISSION_GRANTED) {
                 begin();
                 return;
             }
         }
-        { output.clear(); output.add("يتطلب فحص الواي فاي إذن الموقع."); }
+        if (code != 1) return;
+        if (tool == Tool.CHECKUP) begin();
+        else { output.clear(); output.add("يتطلب هذا الفحص إذن الموقع."); }
     }
 
     private void stop() {
@@ -234,22 +286,100 @@ public class ToolActivity extends Activity {
             case INFO:
                 NetInfo.print(this, out);
                 break;
-            case LAN: {
-                NetInfo n = NetInfo.read(this);
-                if (n.localIp == null || !(n.type.equals("Wi-Fi") || n.type.equals("إيثرنت")))
-                    out.line("اتصل بشبكة Wi-Fi أولاً (وأوقف VPN).");
-                else Tools.lanScan(n.localIp, n.prefix, out);
-                break;
-            }
+            case LAN:
             case ADMIN: {
                 NetInfo n = NetInfo.read(this);
                 if (n.localIp == null || !(n.type.equals("Wi-Fi") || n.type.equals("إيثرنت")))
                     out.line("اتصل بشبكة Wi-Fi أولاً (وأوقف VPN).");
+                else if (tool == Tool.LAN) Diag.lan(this, n, out);
                 else AdminScan.scan(n.localIp, n.prefix, out);
                 break;
             }
             case WIFI:
-                wifi(out);
+                Diag.wifi(this, out);
+                break;
+            case SIGNAL:
+                Diag.signal(this, out);
+                break;
+            case CHECKUP:
+                Diag.checkup(this, out);
+                break;
+            case SPEED:
+                Net.speed(out);
+                break;
+            case MTU:
+                Net.mtu(a, out);
+                break;
+            case DNSBENCH:
+                Net.dnsBench(NetInfo.read(this).firstDns, out);
+                break;
+            case HISTORY:
+                Extras.history(this, out);
+                break;
+            case MOBILE:
+                if (Diag.location(this)) Extras.mobile(this, out);
+                break;
+            case USAGE:
+                if (Extras.usageAllowed(this)) Extras.usage(this, out);
+                else out.line("اضغط «منح إذن الاستخدام» وفعّل التطبيق، ثم اضغط ابدأ.");
+                break;
+            case DISCOVER:
+                Net.discover(out);
+                break;
+            case UPNP:
+                Net.upnp(out);
+                break;
+            case EXPIRY:
+                Net.expiry(a, out);
+                break;
+            case MAIL:
+                Net.mail(NetInfo.read(this).firstDns, a, out);
+                break;
+            case MONITOR: {
+                if (!a.isEmpty()) out.line(MonitorJob.check(a, new StringBuilder()));
+                else for (String site : MonitorJob.sites(this))
+                    out.line("\n" + MonitorJob.check(site, new StringBuilder()));
+                break;
+            }
+            case LEAK: {
+                NetInfo n = NetInfo.read(this);
+                Net.leak(n.firstDns, n.type.equals("VPN"), out);
+                break;
+            }
+            case QR:
+                out.line("اكتب الاسم وكلمة المرور ثم اضغط «إنشاء رمز QR».");
+                break;
+            case SHIZUKU:
+                out.line((Shell.running() ? "✅ خدمة Shizuku تعمل" : "❌ خدمة Shizuku متوقفة")
+                        + "\n" + (Shell.granted() ? "✅ الإذن ممنوح" : "❌ الإذن غير ممنوح"));
+                out.line("\nخطوات التشغيل (أندرويد 11 فما فوق، بدون روت):\n1. ثبّت تطبيق Shizuku."
+                        + "\n2. فعّل خيارات المطور ثم «تصحيح الأخطاء اللاسلكي» وأنت متصل بالواي فاي."
+                        + "\n3. في Shizuku اختر الإقران، وأدخل رمز الإقران من إعدادات تصحيح الأخطاء."
+                        + "\n4. اضغط «بدء» في Shizuku."
+                        + "\n5. ارجع هنا واضغط «طلب الإذن»."
+                        + "\n\nيجب إعادة بدء Shizuku بعد كل إعادة تشغيل للهاتف.");
+                break;
+            case SAVED:
+                out.line(Shell.run(this, "cmd", "wifi", "list-networks"));
+                break;
+            case CONNS:
+                Extras.connections(this, out);
+                break;
+            case FIREWALL:
+                Shell.run(this, "true");
+                out.line("التطبيقات المحجوبة: " + Actions.blocked(this)
+                        + "\nيتطلب أندرويد 11 فما فوق، ويزول الحجب بعد إعادة تشغيل الهاتف.");
+                break;
+            case CONTROL:
+                Shell.run(this, "true");
+                out.line("Shizuku جاهز. اختر من الأزرار.");
+                break;
+            case SYSTEM:
+                for (String[] cmd : new String[][]{{"cmd", "wifi", "status"}, {"ip", "addr"},
+                        {"ip", "route", "show", "table", "all"}, {"ip", "neigh"}}) {
+                    out.line("\n" + String.join(" ", cmd) + ":");
+                    out.line(Shell.run(this, cmd));
+                }
                 break;
             case PING:
                 Tools.ping(a, b.isEmpty() ? 20 : Integer.parseInt(b), out);
@@ -283,26 +413,6 @@ public class ToolActivity extends Activity {
                 break;
             default:
                 break;
-        }
-    }
-
-    @SuppressWarnings("deprecation")
-    private void wifi(Out out) throws InterruptedException {
-        WifiManager wm = getApplicationContext().getSystemService(WifiManager.class);
-        wm.startScan();
-        out.line("جارٍ الفحص...");
-        Thread.sleep(3000);
-        List<ScanResult> list = new ArrayList<>(wm.getScanResults());
-        list.sort((x, y) -> y.level - x.level);
-        if (list.isEmpty()) out.line("لا توجد نتائج. فعّل الواي فاي وخدمة الموقع.");
-        for (ScanResult r : list) {
-            int f = r.frequency;
-            int channel = f == 2484 ? 14 : f < 2484 ? (f - 2407) / 5 : f >= 5955 ? (f - 5950) / 5 : (f - 5000) / 5;
-            String band = f < 2500 ? "2.4" : f < 5925 ? "5" : "6";
-            out.line("\n" + (r.SSID.isEmpty() ? "(شبكة مخفية)" : r.SSID)
-                    + "\nالإشارة: " + r.level + " dBm  القناة: " + channel + "  (" + band + " GHz)"
-                    + "\nBSSID: " + r.BSSID
-                    + "\nالحماية: " + r.capabilities);
         }
     }
 }
