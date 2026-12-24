@@ -22,6 +22,7 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.wwgtr.iptools.core.AdminScan;
 import com.wwgtr.iptools.core.IpMath;
 import com.wwgtr.iptools.core.Out;
 import com.wwgtr.iptools.core.Tools;
@@ -238,6 +239,13 @@ public class ToolActivity extends Activity {
                 if (n.localIp == null || !(n.type.equals("Wi-Fi") || n.type.equals("إيثرنت")))
                     out.line("اتصل بشبكة Wi-Fi أولاً (وأوقف VPN).");
                 else Tools.lanScan(n.localIp, n.prefix, out);
+                break;
+            }
+            case ADMIN: {
+                NetInfo n = NetInfo.read(this);
+                if (n.localIp == null || !(n.type.equals("Wi-Fi") || n.type.equals("إيثرنت")))
+                    out.line("اتصل بشبكة Wi-Fi أولاً (وأوقف VPN).");
+                else AdminScan.scan(n.localIp, n.prefix, out);
                 break;
             }
             case WIFI:

@@ -4,6 +4,7 @@ package com.wwgtr.iptools;
 enum Tool {
     INFO(R.drawable.ic_info, 0xFF22D3EE, "معلومات الشبكة", null, null),
     LAN(R.drawable.ic_lan, 0xFF34D399, "فحص أجهزة الشبكة المحلية", null, null),
+    ADMIN(R.drawable.ic_router, 0xFFE879F9, "كاشف لوحات الإدارة", null, null),
     WIFI(R.drawable.ic_wifi, 0xFF60A5FA, "محلل الواي فاي", null, null),
     PING(R.drawable.ic_ping, 0xFFF472B6, "Ping مع رسم بياني", "المضيف أو IP", "عدد المحاولات (20)"),
     TRACE(R.drawable.ic_trace, 0xFFA78BFA, "تتبع المسار Traceroute", "المضيف أو IP", null),

@@ -1,12 +1,16 @@
 package com.wwgtr.iptools;
 
+import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Typeface;
+import android.net.Uri;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 /** Shows tool output as cards: a blank line starts a new card, "label: value" becomes a row. */
 final class ResultsView extends ScrollView {
@@ -86,6 +90,17 @@ final class ResultsView extends ScrollView {
             row = pair;
         } else if (line.endsWith(":")) {
             row = Ui.text(c, line.substring(0, line.length() - 1), 13, Ui.ACCENT);
+        } else if (line.startsWith("http://") || line.startsWith("https://")) {
+            TextView t = Ui.text(c, line + "  ↗", 16, Ui.ACCENT);
+            t.setTextDirection(View.TEXT_DIRECTION_LTR);
+            t.setOnClickListener(v -> {
+                try {
+                    c.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(line)));
+                } catch (ActivityNotFoundException e) {
+                    Toast.makeText(c, "لا يوجد متصفح", Toast.LENGTH_SHORT).show();
+                }
+            });
+            row = t;
         } else {
             TextView t = value(line, 15);
             t.setGravity(Gravity.START);
