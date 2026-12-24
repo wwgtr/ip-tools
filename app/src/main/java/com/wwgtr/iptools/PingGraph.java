@@ -1,0 +1,47 @@
+package com.wwgtr.iptools;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.view.View;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Bar chart of the last 60 ping times; a red bar is a lost packet. */
+final class PingGraph extends View {
+    private final List<Float> samples = new ArrayList<>();
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    PingGraph(Context c) {
+        super(c);
+    }
+
+    void add(float ms) {
+        samples.add(ms);
+        if (samples.size() > 60) samples.remove(0);
+        invalidate();
+    }
+
+    void clear() {
+        samples.clear();
+        invalidate();
+    }
+
+    @Override
+    protected void onDraw(Canvas canvas) {
+        float max = 10;
+        for (float s : samples) max = Math.max(max, s);
+        float w = getWidth() / 60f, h = getHeight();
+        float text = 12 * getResources().getDisplayMetrics().scaledDensity;
+        for (int i = 0; i < samples.size(); i++) {
+            float s = samples.get(i);
+            paint.setColor(s < 0 ? 0xFFC62828 : 0xFF0E8FB0);
+            float bar = s < 0 ? h - text * 1.5f : (h - text * 1.5f) * s / max;
+            canvas.drawRect(i * w + 1, h - bar, (i + 1) * w - 1, h, paint);
+        }
+        paint.setColor(0xFF555555);
+        paint.setTextSize(text);
+        canvas.drawText((int) max + " ms", 0, text, paint);
+    }
+}
