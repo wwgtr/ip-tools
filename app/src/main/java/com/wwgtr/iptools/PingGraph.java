@@ -32,16 +32,17 @@ final class PingGraph extends View {
     protected void onDraw(Canvas canvas) {
         float max = 10;
         for (float s : samples) max = Math.max(max, s);
-        float w = getWidth() / 60f, h = getHeight();
+        float inset = 12 * getResources().getDisplayMetrics().density;
+        float w = (getWidth() - 2 * inset) / 60f, h = getHeight() - inset;
         float text = 12 * getResources().getDisplayMetrics().scaledDensity;
         for (int i = 0; i < samples.size(); i++) {
             float s = samples.get(i);
-            paint.setColor(s < 0 ? 0xFFC62828 : 0xFF0E8FB0);
+            paint.setColor(s < 0 ? 0xFFF87171 : Ui.ACCENT);
             float bar = s < 0 ? h - text * 1.5f : (h - text * 1.5f) * s / max;
-            canvas.drawRect(i * w + 1, h - bar, (i + 1) * w - 1, h, paint);
+            canvas.drawRect(inset + i * w + 1, h - bar, inset + (i + 1) * w - 1, h, paint);
         }
-        paint.setColor(0xFF555555);
+        paint.setColor(Ui.MUTED);
         paint.setTextSize(text);
-        canvas.drawText((int) max + " ms", 0, text, paint);
+        canvas.drawText((int) max + " ms", inset, text + inset / 2, paint);
     }
 }
