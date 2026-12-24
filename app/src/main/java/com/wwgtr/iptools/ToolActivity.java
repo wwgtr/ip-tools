@@ -28,12 +28,16 @@ import com.wwgtr.iptools.core.Out;
 import com.wwgtr.iptools.core.Tools;
 
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class ToolActivity extends Activity {
     private Tool tool;
     private EditText input, extra;
     private ResultsView output;
     private boolean asked;
+    // one thread, so commands run in the order they were requested
+    private static final ExecutorService SHELL_QUEUE = Executors.newSingleThreadExecutor();
     private ProgressBar progress;
     private Button start;
     private PingGraph graph;
@@ -181,7 +185,7 @@ public class ToolActivity extends Activity {
 
     /** Runs one Shizuku command and shows its answer. */
     void shell(String... command) {
-        new Thread(() -> {
+        SHELL_QUEUE.execute(() -> {
             String result;
             try {
                 String r = Shell.run(this, command).trim();
@@ -191,11 +195,12 @@ public class ToolActivity extends Activity {
             }
             String text = result;
             runOnUiThread(() -> output.add(text));
-        }).start();
+        });
     }
 
     void begin() {
-        if ((tool == Tool.WIFI || tool == Tool.MOBILE || tool == Tool.SIGNAL || tool == Tool.CHECKUP)
+        if ((tool == Tool.WIFI || tool == Tool.MOBILE || tool == Tool.SIGNAL || tool == Tool.CHECKUP
+                || tool == Tool.HISTORY)
                 && !Diag.location(this) && !asked) {
             asked = true;
             requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
@@ -221,7 +226,7 @@ public class ToolActivity extends Activity {
             }
         }
         if (code != 1) return;
-        if (tool == Tool.CHECKUP) begin();
+        if (tool == Tool.CHECKUP || tool == Tool.HISTORY) begin();
         else { output.clear(); output.add("يتطلب هذا الفحص إذن الموقع."); }
     }
 
@@ -314,6 +319,7 @@ public class ToolActivity extends Activity {
                 Net.dnsBench(NetInfo.read(this).firstDns, out);
                 break;
             case HISTORY:
+                Extras.record(this);
                 Extras.history(this, out);
                 break;
             case MOBILE:
