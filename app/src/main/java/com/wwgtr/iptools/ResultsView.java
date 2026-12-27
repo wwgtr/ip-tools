@@ -17,6 +17,7 @@ final class ResultsView extends ScrollView {
     private final LinearLayout list;
     private final StringBuilder raw = new StringBuilder();
     private LinearLayout card;
+    private TextView terminal;
 
     ResultsView(Context c) {
         super(c);
@@ -32,6 +33,21 @@ final class ResultsView extends ScrollView {
         raw.setLength(0);
         list.removeAllViews();
         card = null;
+        terminal = null;
+    }
+
+    /** Appends a line to one monospace block, as a terminal would. */
+    void console(String line) {
+        raw.append(line).append('\n');
+        // a new block every so often keeps long outputs responsive
+        if (terminal == null || terminal.getLineCount() > 200) {
+            card = null;
+            terminal = value("", 11);
+            terminal.setTypeface(Typeface.MONOSPACE);
+            terminal.setTextDirection(View.TEXT_DIRECTION_LTR);
+            card().addView(terminal);
+        }
+        terminal.append(terminal.length() == 0 ? line : "\n" + line);
     }
 
     void add(String chunk) {

@@ -7,14 +7,16 @@ android {
         applicationId 'com.wwgtr.iptools'
         minSdk 24
         targetSdk 34
-        versionCode 6
-        versionName '3.0'
+        versionCode 7
+        versionName '4.0'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
     lint { abortOnError false }
+    // Nmap has to be a real file on disk to be executed
+    packaging { jniLibs { useLegacyPackaging true } }
     buildFeatures {
         aidl true
         buildConfig true

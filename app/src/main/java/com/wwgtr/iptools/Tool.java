@@ -4,6 +4,7 @@ package com.wwgtr.iptools;
 enum Tool {
     INFO("", "info", 0x22D3EE, "معلومات الشبكة", null, null),
 
+    NMAP("الفحص المتقدم", "ports", 0x4ADE80, "Nmap الكامل", "الهدف: IP أو 192.168.1.0/24 أو نطاق", "خيارات Nmap مثل -sV -p 1-1000"),
     DEEP("الفحص المتقدم", "shield", 0xF87171, "فحص الأجهزة العميق", "فارغ = كل الشبكة، أو IP جهاز", null),
     CENSOR("الفحص المتقدم", "web", 0xFBBF24, "كشف الحجب والتلاعب", "الموقع مثل example.com", null),
     LINE("الفحص المتقدم", "ping", 0x34D399, "مراقب الخط المستمر", null, null),

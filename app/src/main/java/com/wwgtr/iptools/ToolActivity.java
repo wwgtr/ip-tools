@@ -183,6 +183,10 @@ public class ToolActivity extends Activity {
         return extra == null ? "" : extra.getText().toString();
     }
 
+    void setOptions(String options) {
+        extra.setText(options);
+    }
+
     void show(String text) {
         output.add(text);
     }
@@ -273,7 +277,9 @@ public class ToolActivity extends Activity {
         @Override
         public void line(String text) {
             runOnUiThread(() -> {
-                if (job == this) output.add(text);
+                if (job != this) return;
+                if (tool == Tool.NMAP) output.console(text);
+                else output.add(text);
             });
         }
 
@@ -312,6 +318,9 @@ public class ToolActivity extends Activity {
                 break;
             case CHECKUP:
                 Diag.checkup(this, out);
+                break;
+            case NMAP:
+                Nmap.run(this, a, b, out);
                 break;
             case DEEP: {
                 NetInfo n = NetInfo.read(this);

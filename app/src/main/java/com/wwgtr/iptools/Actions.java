@@ -59,6 +59,10 @@ final class Actions {
     static List<Action> of(ToolActivity a, Tool tool) {
         List<Action> list = new ArrayList<>();
         switch (tool) {
+            case NMAP:
+                for (String[] preset : Nmap.PRESETS)
+                    list.add(new Action(preset[0] + "   " + preset[1], () -> a.setOptions(preset[1])));
+                break;
             case LINE:
                 list.add(new Action("بدء المراقبة", () -> {
                     if (Build.VERSION.SDK_INT >= 33)
