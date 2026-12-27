@@ -25,7 +25,8 @@ export ac_cv_linux_vers=4
 ./configure --host=aarch64-linux-android --without-zenmap --without-ndiff --without-nping --without-ncat \
   --without-openssl --without-libssh2 --without-libz \
   --with-pcap=linux --with-libpcap=included --with-libpcre=included --with-libdnet=included --with-liblua=included
-make -j"$(nproc)"
+# the release tarball timestamps would otherwise try to regenerate the autotools files
+make -j"$(nproc)" ACLOCAL=true AUTOMAKE=true AUTOCONF=true AUTOHEADER=true
 
 "$STRIP" nmap
 # Android only extracts and executes files named lib*.so from this folder
