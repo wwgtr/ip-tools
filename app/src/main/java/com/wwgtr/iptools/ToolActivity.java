@@ -22,6 +22,10 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.wwgtr.iptools.core.AdminScan;
+import com.wwgtr.iptools.core.Censor;
+import com.wwgtr.iptools.core.Lag;
+import com.wwgtr.iptools.core.LineStats;
+import com.wwgtr.iptools.core.TlsAudit;
 import com.wwgtr.iptools.core.IpMath;
 import com.wwgtr.iptools.core.Net;
 import com.wwgtr.iptools.core.Out;
@@ -116,8 +120,8 @@ public class ToolActivity extends Activity {
             root.addView(holder, Ui.params(this, -1, actions.size() > 4 ? Ui.dp(this, 260) : -2, 4));
         }
 
-        if (tool == Tool.PING || tool == Tool.SPEED || tool == Tool.SIGNAL) {
-            graph = new PingGraph(this, tool == Tool.PING ? "ms" : tool == Tool.SPEED ? "Mbps" : "%");
+        if (tool == Tool.PING || tool == Tool.SPEED || tool == Tool.SIGNAL || tool == Tool.LAG) {
+            graph = new PingGraph(this, tool == Tool.PING || tool == Tool.LAG ? "ms" : tool == Tool.SPEED ? "Mbps" : "%");
             graph.setBackground(Ui.box(this, Ui.CARD, 16));
             root.addView(graph, Ui.params(this, -1, Ui.dp(this, 130), 6));
         }
@@ -126,7 +130,7 @@ public class ToolActivity extends Activity {
         setContentView(root);
 
         if (tool == Tool.ROUTER) openRouter();
-        else if (tool == Tool.INFO || tool == Tool.HISTORY || tool == Tool.SHIZUKU
+        else if (tool == Tool.INFO || tool == Tool.HISTORY || tool == Tool.LINE || tool == Tool.SHIZUKU
                 || (tool == Tool.MONITOR && !MonitorJob.sites(this).isEmpty())) begin();
     }
 
@@ -308,6 +312,31 @@ public class ToolActivity extends Activity {
                 break;
             case CHECKUP:
                 Diag.checkup(this, out);
+                break;
+            case DEEP: {
+                NetInfo n = NetInfo.read(this);
+                if (n.localIp == null || !(n.type.equals("Wi-Fi") || n.type.equals("إيثرنت")))
+                    out.line("اتصل بشبكة Wi-Fi أولاً (وأوقف VPN).");
+                else Deep.run(this, n, a, out);
+                break;
+            }
+            case CENSOR:
+                Censor.run(a, out);
+                Censor.throttle(out);
+                break;
+            case LINE: {
+                out.line(LineService.running ? "🟢 المراقبة تعمل" : "⚪ المراقبة متوقفة");
+                LineStats s = LineStats.of(LineService.rows(this));
+                out.line("\n" + String.join("\n", s.summary()));
+                if (!s.hours().isEmpty()) out.line("\n" + String.join("\n", s.hours()));
+                if (!s.outageList.isEmpty()) out.line("\n" + String.join("\n", s.outageList));
+                break;
+            }
+            case LAG:
+                Lag.run(a, out);
+                break;
+            case TLSAUDIT:
+                TlsAudit.run(a, out);
                 break;
             case SPEED:
                 Net.speed(out);

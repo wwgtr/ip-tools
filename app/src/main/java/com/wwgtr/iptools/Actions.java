@@ -59,6 +59,33 @@ final class Actions {
     static List<Action> of(ToolActivity a, Tool tool) {
         List<Action> list = new ArrayList<>();
         switch (tool) {
+            case LINE:
+                list.add(new Action("بدء المراقبة", () -> {
+                    if (Build.VERSION.SDK_INT >= 33)
+                        a.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 3);
+                    Intent i = new Intent(a, LineService.class);
+                    if (Build.VERSION.SDK_INT >= 26) a.startForegroundService(i);
+                    else a.startService(i);
+                    a.show("🟢 بدأت المراقبة. اترك التطبيق يعمل، واضغط «ابدأ» لتحديث النتائج.");
+                }));
+                list.add(new Action("إيقاف المراقبة", () -> {
+                    a.stopService(new Intent(a, LineService.class));
+                    a.show("⚪ توقفت المراقبة.");
+                }));
+                list.add(new Action("تقرير PDF", () -> {
+                    try {
+                        Report.share(a);
+                    } catch (Exception e) {
+                        a.show("تعذر إنشاء التقرير: " + e.getMessage());
+                    }
+                }));
+                list.add(new Action("السماح بالعمل في الخلفية",
+                        () -> open(a, new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))));
+                list.add(new Action("مسح القياسات", () -> confirm(a, "مسح كل قياسات الخط؟", () -> {
+                    LineService.log(a).delete();
+                    a.begin();
+                })));
+                break;
             case HISTORY:
                 list.add(new Action("إعدادات الواي فاي (الشبكات المحفوظة)",
                         () -> open(a, new Intent(Settings.ACTION_WIFI_SETTINGS))));
