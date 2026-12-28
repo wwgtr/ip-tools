@@ -3,6 +3,3 @@ build/
 local.properties
 *.apk
 .idea/
-build-nmap/
-app/src/main/jniLibs/
-app/src/main/assets/nmap-*

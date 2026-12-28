@@ -22,29 +22,13 @@ jobs:
         with:
           path: ~/.android/debug.keystore
           key: debug-keystore-v1
-      - name: Cache the Nmap build
-        id: nmap
-        uses: actions/cache@v4
-        with:
-          path: |
-            app/src/main/jniLibs
-            app/src/main/assets
-          key: nmap-${{ hashFiles('scripts/build-nmap.sh') }}
-      - name: Build Nmap from source
-        if: steps.nmap.outputs.cache-hit != 'true'
-        run: |
-          if ! scripts/build-nmap.sh > nmap-build.log 2>&1; then
-            # surface the failure as an annotation
-            echo "::error::$(grep -iE 'error|not found|undefined' nmap-build.log | head -30 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')$(tail -15 nmap-build.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
-            exit 1
-          fi
       - run: gradle assembleDebug --no-daemon
-      - run: cp app/build/outputs/apk/debug/app-debug.apk ip-tools.apk
+      - run: cp app/build/outputs/apk/debug/app-debug.apk downloader.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: ip-tools-apk
-          path: ip-tools.apk
+          name: downloader-apk
+          path: downloader.apk
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "build-${{ github.run_number }}" ip-tools.apk --title "IP Tools build ${{ github.run_number }}" --notes "APK" --target "$GITHUB_SHA"
+        run: gh release create "build-${{ github.run_number }}" downloader.apk --title "Downloader build ${{ github.run_number }}" --notes "APK" --target "$GITHUB_SHA"
