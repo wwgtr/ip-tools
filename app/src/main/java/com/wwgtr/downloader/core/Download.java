@@ -41,7 +41,7 @@ public final class Download {
     public volatile boolean ranges;
     public volatile String validator = "";
     private volatile long done;
-    private volatile boolean stopped;
+    private volatile boolean stopped, changed;
     private volatile String failure;
     private volatile int active;
 
@@ -92,6 +92,7 @@ public final class Download {
 
     public String save() {
         synchronized (parts) {
+            if (parts.isEmpty()) return "";
             StringBuilder b = new StringBuilder();
             b.append(size).append('|').append(ranges).append('|').append(done);
             for (Part p : parts) b.append('|').append(p.pos).append(':').append(p.end);
@@ -133,6 +134,7 @@ public final class Download {
             }
         }
         for (Thread t : workers) t.join();
+        if (changed) throw new IOException(failure);
         if (stopped) return false;
         if (failure != null && !complete()) throw new IOException(failure);
         if (!complete()) throw new IOException("لم يكتمل التحميل");
@@ -243,6 +245,7 @@ public final class Download {
             int code = c.getResponseCode();
             if (ranges && code == 200) {
                 failure = "تغير الملف على الخادم، احذف التحميل وأعده";
+                changed = true;
                 stop();
                 throw new IOException(failure);
             }

@@ -1,5 +1,9 @@
 package com.wwgtr.downloader;
 
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
@@ -66,9 +70,12 @@ final class Manager {
     synchronized void save() {
         JSONArray a = new JSONArray();
         for (Task t : tasks) {
-            if (t.engine != null && t.status == Task.RUNNING && t.engine.size != 0) {
-                t.state = t.engine.save();
-                t.done = t.engine.done();
+            if (t.engine != null && t.status == Task.RUNNING) {
+                String state = t.engine.save();
+                if (!state.isEmpty()) {
+                    t.state = state;
+                    t.done = t.engine.done();
+                }
             }
             try {
                 a.put(t.json());
@@ -97,8 +104,11 @@ final class Manager {
         if (t.status == Task.DONE) return;
         if (t.engine != null) {
             t.engine.stop();
-            t.state = t.engine.save();
-            t.done = t.engine.done();
+            String state = t.engine.save();
+            if (!state.isEmpty()) {
+                t.state = state;
+                t.done = t.engine.done();
+            }
         }
         if (t.hls != null) t.hls.stop();
         t.status = Task.PAUSED;
@@ -189,7 +199,7 @@ final class Manager {
                         t.status = Task.ERROR;
                         t.error = String.valueOf(e.getMessage());
                         t.speed = 0;
-                        if (t.hls == null && engine.size != 0) t.state = engine.save();
+                        if (t.hls == null && !engine.save().isEmpty()) t.state = engine.save();
                         save();
                     }
                 }
@@ -254,7 +264,8 @@ final class Manager {
     }
 
     /** The file in the public Downloads folder that the connections write into. */
-    private Target open(Task t) throws IOException {
+    private synchronized Target open(Task t) throws IOException, InterruptedException {
+        if (t.status != Task.RUNNING || !tasks.contains(t)) throw new InterruptedException();
         Target target = new Target();
         if (Build.VERSION.SDK_INT >= 29) {
             ContentResolver r = context.getContentResolver();
@@ -286,7 +297,24 @@ final class Manager {
         return target;
     }
 
+    private void announce(Task t) {
+        NotificationManager m = context.getSystemService(NotificationManager.class);
+        Notification.Builder b;
+        if (Build.VERSION.SDK_INT >= 26) {
+            m.createNotificationChannel(new NotificationChannel("done", "اكتمال التحميل",
+                    NotificationManager.IMPORTANCE_DEFAULT));
+            b = new Notification.Builder(context, "done");
+        } else b = new Notification.Builder(context);
+        m.notify((int) t.id, b.setSmallIcon(android.R.drawable.stat_sys_download_done)
+                .setContentTitle("اكتمل التحميل").setContentText(t.name).setAutoCancel(true)
+                .setContentIntent(PendingIntent.getActivity(context, 0, new Intent(context, MainActivity.class),
+                        PendingIntent.FLAG_IMMUTABLE))
+                .build());
+    }
+
     private synchronized void finish(Task t) {
+        // deleted while the last bytes were arriving
+        if (!tasks.contains(t)) return;
         if (Build.VERSION.SDK_INT >= 29) {
             ContentValues v = new ContentValues();
             v.put(MediaStore.MediaColumns.IS_PENDING, 0);
@@ -303,5 +331,6 @@ final class Manager {
         t.speed = 0;
         t.state = "";
         save();
+        announce(t);
     }
 }
